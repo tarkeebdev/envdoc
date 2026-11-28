@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -10,10 +11,11 @@ from typing import List, Optional
 from . import __version__
 from .checks import analyze
 from .example import write_example
+from .fixes import apply_fixes, plan_as_text, plan_fixes
 from .report import Palette, render, should_color, to_json
 from .scanner import scan
 
-COMMANDS = {"check", "example", "list"}
+COMMANDS = {"check", "example", "list", "fix", "mcp"}
 EXIT_OK = 0
 EXIT_ISSUES = 1
 EXIT_USAGE = 2
@@ -77,6 +79,24 @@ def _build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--missing", action="store_true", help="only missing variables")
     listing.add_argument("--unused", action="store_true", help="only unused variables")
 
+    fix = sub.add_parser(
+        "fix", help="repair .env: rename typo'd keys, append missing ones"
+    )
+    add_common(fix)
+    fix.add_argument("--apply", action="store_true", help="write changes (default: preview)")
+    fix.add_argument(
+        "--include-unused",
+        action="store_true",
+        help="also drop .env keys that nothing reads",
+    )
+    fix.add_argument("--json", action="store_true", help="machine-readable JSON output")
+    fix.add_argument("--no-color", action="store_true", help="disable ANSI colours")
+
+    sub.add_parser(
+        "mcp",
+        help="run the MCP server on stdio (for AI agents)",
+    )
+
     return parser
 
 
@@ -134,6 +154,48 @@ def _cmd_list(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _cmd_fix(args: argparse.Namespace) -> int:
+    analysis = _load(args)
+    env_path = analysis.env_file or (Path(args.path).expanduser() / ".env")
+    fixes = plan_fixes(analysis, include_unused=args.include_unused)
+
+    if args.json:
+        result = apply_fixes(analysis, env_path, fixes, dry_run=not args.apply)
+        result["plan"] = [f.summary for f in fixes]
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return EXIT_OK if fixes else EXIT_ISSUES
+
+    if not fixes:
+        palette = Palette(enabled=should_color(args.no_color))
+        print(f"  {palette.green('✔')} nothing to fix in {env_path.name}")
+        return EXIT_OK
+
+    preview = apply_fixes(analysis, env_path, fixes, dry_run=not args.apply)
+    palette = Palette(enabled=should_color(getattr(args, "no_color", False)))
+    verb = "fixed" if preview["written"] else "would fix"
+    print(f"{verb} {env_path.name}:")
+    print(plan_as_text(fixes))
+    patch = preview["patch"]
+    if patch:
+        print()
+        print(patch.rstrip("\n"))
+    if not preview["written"]:
+        print()
+        print(f"  dry run - re-run with --apply to write {env_path.name}")
+    elif preview["blocking"]:
+        print()
+        print(
+            f"  {palette.green('✔')} {preview['blocking']} blocking issue(s) resolved",
+        )
+    return EXIT_OK
+
+
+def _cmd_mcp(args: argparse.Namespace) -> int:
+    from .mcp import serve
+
+    return serve()
+
+
 def _force_utf8() -> None:
     """Windows consoles default to a legacy codepage; emit UTF-8 instead."""
     for stream in (sys.stdout, sys.stderr):
@@ -146,14 +208,25 @@ def _force_utf8() -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     _force_utf8()
     argv = list(sys.argv[1:] if argv is None else argv)
-    known = next((a for a in argv if not a.startswith("-")), None)
-    if known not in COMMANDS:
-        argv.insert(0, "check")
+
+    # Global flags handled by the top-level parser - don't shadow them with
+    # an injected default subcommand.
+    _GLOBAL = {"-h", "--help", "--version", "-V"}
+    if not any(flag in _GLOBAL for flag in argv):
+        known = next((a for a in argv if not a.startswith("-")), None)
+        if known not in COMMANDS:
+            argv.insert(0, "check")
 
     parser = _build_parser()
     args = parser.parse_args(argv)
 
-    handlers = {"check": _cmd_check, "example": _cmd_example, "list": _cmd_list}
+    handlers = {
+        "check": _cmd_check,
+        "example": _cmd_example,
+        "list": _cmd_list,
+        "fix": _cmd_fix,
+        "mcp": _cmd_mcp,
+    }
     try:
         return handlers[args.command](args)
     except SystemExit:

@@ -93,6 +93,16 @@ def test_line_numbers():
 
 def test_rule_groups_are_consistent():
     for rule in CODE_RULES + SHELL_RULES:
-        match = rule.search('VARNAME')
+        match = rule.regex.search("VARNAME")
         if match:
             assert match.group(1) is not None
+
+
+def test_literal_defaults_are_captured():
+    from envdoc.scanner import _extract
+
+    refs = {r.name: r for r in _extract('x = os.getenv("RETRIES", "3")', "a.py", False)}
+    assert refs["RETRIES"].default == "3"
+
+    refs = {r.name: r for r in _extract("x = process.env.HOST", "a.ts", False)}
+    assert refs["HOST"].default is None

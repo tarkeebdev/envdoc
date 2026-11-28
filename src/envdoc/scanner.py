@@ -107,6 +107,7 @@ class Ref:
     line: int
     has_default: bool = False
     provided: bool = False  # assigned by the code itself -> not an input
+    default: Optional[str] = None  # literal fallback captured from the code
 
 
 @dataclass
@@ -236,16 +237,35 @@ def _extract(text: str, rel: str, shellish: bool) -> List[Ref]:
     rules = CODE_RULES + (SHELL_RULES if shellish else ())
     found: Dict[Tuple[str, int], Ref] = {}
     for rule in rules:
-        for match in rule.finditer(text):
+        for match in rule.regex.finditer(text):
             name = match.group(1)
             if _is_ignored_name(name):
                 continue
             line = bisect_right(starts, match.start(1))
             tail = text[match.end() : match.end() + 32]
             provided = re.match(r"\s*\]?\s*=(?!=)", tail) is not None
-            is_call = re.search(r"(?i)get|fetch", rule.pattern) is not None
-            has_default = is_call and re.match(r"\s*,", tail) is not None
-            found.setdefault((name, line), Ref(name=name, path=rel, line=line, has_default=has_default, provided=provided))
+
+            default = None
+            if rule.default_group is not None:
+                captured = match.group(rule.default_group)
+                if captured is not None:
+                    default = captured
+            # A non-literal default (getenv("X", other_var)) still counts.
+            has_default = default is not None or (
+                rule.is_call and re.match(r"\s*,", tail) is not None
+            )
+
+            found.setdefault(
+                (name, line),
+                Ref(
+                    name=name,
+                    path=rel,
+                    line=line,
+                    has_default=has_default,
+                    provided=provided,
+                    default=default,
+                ),
+            )
     return list(found.values())
 
 

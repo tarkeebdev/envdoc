@@ -77,6 +77,20 @@ def test_example_command(tmp_path, capsys):
     assert "example" in capsys.readouterr().out
 
 
+def test_version_flag(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["--version"])
+    assert exc.value.code == 0
+    assert "envdoc 0.2.0" in capsys.readouterr().out
+
+
+def test_help_flag(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["--help"])
+    assert exc.value.code == 0
+    assert "mcp" in capsys.readouterr().out
+
+
 def test_bad_path_exits_two(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["check", "definitely-not-a-real-dir-xyz"])
