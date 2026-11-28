@@ -1,4 +1,4 @@
-[build-system]
+﻿[build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Find missing, unused and misspelled environment variables before they break your app."
 readme = "README.md"
 license = { text = "MIT" }
-authors = [{ name = "youse2173-glitch" }]
+authors = [{ name = "tarkeebdev" }]
 requires-python = ">=3.9"
 keywords = ["env", "dotenv", "environment", "linter", "cli", "developer-tools"]
 classifiers = [
@@ -33,9 +33,9 @@ dev = ["pytest>=7.0"]
 envdoc = "envdoc.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/youse2173-glitch/envdoc"
-Repository = "https://github.com/youse2173-glitch/envdoc"
-Issues = "https://github.com/youse2173-glitch/envdoc/issues"
+Homepage = "https://github.com/tarkeebdev/envdoc"
+Repository = "https://github.com/tarkeebdev/envdoc"
+Issues = "https://github.com/tarkeebdev/envdoc/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

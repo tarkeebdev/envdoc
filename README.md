@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 # 🌱 envdoc
 
@@ -81,7 +81,7 @@ pip install envdoc
 Or from source:
 
 ```bash
-git clone https://github.com/youse2173-glitch/envdoc.git
+git clone https://github.com/tarkeebdev/envdoc.git
 cd envdoc && pip install .
 ```
 
@@ -214,7 +214,7 @@ Contributions welcome — open an issue and let's talk.
 
 ## 📄 License
 
-[MIT](LICENSE) © youse2173-glitch
+[MIT](LICENSE) © tarkeebdev
 
 <div align="center">
 <sub>Built for developers who are tired of <code>KeyError: 'DATABASE_URL'</code></sub>
